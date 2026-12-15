@@ -8,7 +8,8 @@ interface ReminderProps {
 
 export default function Reminder({ toast, onCheckIn, onClose }: ReminderProps) {
   if (!toast) return null
-  const confirmed = toast.kind === 'confirmed'
+  const testSuccess = toast.kind === 'test'
+  const confirmed = toast.kind === 'confirmed' || testSuccess
 
   return (
     <div
@@ -23,10 +24,11 @@ export default function Reminder({ toast, onCheckIn, onClose }: ReminderProps) {
           {confirmed ? '✓' : '!'}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-800">{confirmed ? '打卡成功' : '水刻 · 该喝水了'}</p>
+          <p className="text-sm font-semibold text-slate-800">{testSuccess ? '测试成功' : confirmed ? '打卡成功' : '水刻 · 该喝水了'}</p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            {confirmed ? `${toast.point.time} 已打卡，继续保持` : toast.message}
+            {testSuccess ? '测试通知已触发，未修改打卡数据' : confirmed ? `${toast.point.time} 已打卡，继续保持` : toast.message}
           </p>
+          {toast.note ? <p className="mt-1 text-xs leading-5 text-amber-600">{toast.note}</p> : null}
         </div>
         <button
           type="button"

@@ -162,11 +162,12 @@ export default function App() {
           perCheck={perCheck}
           permission={reminder.permission}
           onRequestPermission={reminder.askPermission}
+          onTestNotification={reminder.testNotification}
         />
       </div>
       <Reminder
         toast={reminder.toast}
-        onCheckIn={reminder.checkInFromToast}
+        onCheckIn={reminder.toast?.isTest ? reminder.confirmTest : reminder.checkInFromToast}
         onClose={reminder.closeToast}
       />
     </main>

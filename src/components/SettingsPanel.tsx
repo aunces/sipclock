@@ -13,6 +13,7 @@ interface SettingsPanelProps {
   perCheck: number
   permission: ReminderPermission
   onRequestPermission: () => void
+  onTestNotification: () => void
 }
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-200 disabled:bg-slate-100 disabled:text-slate-400'
@@ -33,7 +34,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export default function SettingsPanel({ settings, onChange, onAddExtra, onRemoveExtra, message, pointCount, perCheck, permission, onRequestPermission }: SettingsPanelProps) {
+export default function SettingsPanel({ settings, onChange, onAddExtra, onRemoveExtra, message, pointCount, perCheck, permission, onRequestPermission, onTestNotification }: SettingsPanelProps) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
@@ -110,6 +111,13 @@ export default function SettingsPanel({ settings, onChange, onAddExtra, onRemove
                   开启系统通知
                 </button>
                 <span className="text-xs text-slate-500">当前：{permissionText[permission]}</span>
+                <button
+                  type="button"
+                  onClick={onTestNotification}
+                  className="rounded-lg border border-sky-200 bg-white px-3 py-2 text-sm font-medium text-sky-600 hover:bg-sky-50 active:bg-sky-100"
+                >
+                  测试通知
+                </button>
               </div>
               {permission === 'denied' || permission === 'unsupported' ? (
                 <p className="mt-1 text-xs text-slate-400">

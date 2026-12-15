@@ -6,9 +6,24 @@ import { formatPerCheck, parseTime, validateSettings } from './time'
 export type ReminderPermission = NotificationPermission | 'unsupported'
 
 export interface ReminderToast {
-  kind: 'reminder' | 'confirmed'
+  kind: 'reminder' | 'confirmed' | 'test'
   point: CheckPoint
   message: string
+  isTest?: boolean
+  note?: string
+}
+
+const TEST_POINT: CheckPoint = { id: 'test', time: '09:00', segment: 'morning' }
+const TEST_TITLE = '水刻 · 该喝水了'
+const TEST_BODY = '09:00 该喝水了，记得喝 122.2ml，点击通知即可打卡'
+
+function notificationFailureNote(error: unknown): string {
+  const reason = error instanceof Error ? error.message : String(error)
+  return `系统通知发送失败：${reason}，已使用页面内提醒`
+}
+
+function unauthorizedNote(): string {
+  return `当前站点 ${location.origin} 未授权通知，已使用页面内提醒`
 }
 
 interface UseReminderOptions {
@@ -50,24 +65,27 @@ export function shouldRemind(point: CheckPoint, day: DayState, settings: Setting
 }
 
 function reminderBody(point: CheckPoint, perCheck: number): string {
-  return `${point.time} 该喝水了，记得喝 ${formatPerCheck(perCheck)}`
-}
-
-type NotificationWithActionsOptions = NotificationOptions & {
-  actions: { action: string; title: string }[]
+  return `${point.time} 该喝水了，记得喝 ${formatPerCheck(perCheck)}，点击通知即可打卡`
 }
 
 function sendSystemNotification(point: CheckPoint, perCheck: number, onCheckIn: (id: string) => void): void {
-  const options: NotificationWithActionsOptions = {
+  const notification = new Notification('水刻 · 该喝水了', {
     body: reminderBody(point, perCheck),
     tag: point.id,
-    actions: [{ action: 'checkin', title: '立即打卡' }],
-  }
-  const notification = new Notification('水刻 · 该喝水了', options)
+  })
   notification.onclick = () => {
     window.focus()
     notification.close()
     onCheckIn(point.id)
+  }
+}
+
+function sendTestNotification(onConfirm: () => void): void {
+  const notification = new Notification(TEST_TITLE, { body: TEST_BODY, tag: 'sipclock-test' })
+  notification.onclick = () => {
+    window.focus()
+    notification.close()
+    onConfirm()
   }
 }
 
@@ -81,6 +99,16 @@ export function useReminder({ segments, day, settings, perCheck, onMarkReminded,
     const result = await requestNotificationPermission()
     setPermission(result)
   }
+
+  useEffect(() => {
+    const sync = () => setPermission(getNotificationPermission())
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
 
   useEffect(() => {
     const check = () => {
@@ -99,15 +127,16 @@ export function useReminder({ segments, day, settings, perCheck, onMarkReminded,
         current.onCheckIn(id)
         setToast({ kind: 'confirmed', point: due, message: body })
       }
-      if (current.permission === 'granted') {
+      if (getNotificationPermission() === 'granted') {
         try {
           sendSystemNotification(due, current.perCheck, confirm)
           return
-        } catch {
-          // 系统通知失败时回退到页面内提醒
+        } catch (error) {
+          setToast({ kind: 'reminder', point: due, message: body, note: notificationFailureNote(error) })
+          return
         }
       }
-      setToast({ kind: 'reminder', point: due, message: body })
+      setToast({ kind: 'reminder', point: due, message: body, note: unauthorizedNote() })
     }
     check()
     const timer = window.setInterval(check, CHECK_INTERVAL_MS)
@@ -120,7 +149,21 @@ export function useReminder({ segments, day, settings, perCheck, onMarkReminded,
     latest.current.onCheckIn(toast.point.id)
     setToast({ kind: 'confirmed', point: toast.point, message: toast.message })
   }
+  const confirmTest = () => setToast({ kind: 'test', point: TEST_POINT, message: TEST_BODY })
+
+  const testNotification = () => {
+    if (getNotificationPermission() === 'granted') {
+      try {
+        sendTestNotification(confirmTest)
+        return
+      } catch (error) {
+        setToast({ kind: 'reminder', point: TEST_POINT, message: TEST_BODY, isTest: true, note: notificationFailureNote(error) })
+        return
+      }
+    }
+    setToast({ kind: 'reminder', point: TEST_POINT, message: TEST_BODY, isTest: true, note: unauthorizedNote() })
+  }
   const closeToast = () => setToast(null)
 
-  return { permission, askPermission, toast, checkInFromToast, closeToast }
+  return { permission, askPermission, toast, checkInFromToast, closeToast, testNotification, confirmTest }
 }
